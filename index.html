@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Connection</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300;0,500;1,300&display=swap');
+        
+        * { margin: 0; padding: 0; box-sizing: border-box; touch-action: none; }
+        
+        body { 
+            background: #050508; 
+            height: 100vh; 
+            overflow: hidden; 
+            font-family: 'Figtree', sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+        }
+
+        #star-canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+
+        #story-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 50;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+            text-align: center;
+            background: radial-gradient(circle, rgba(255,255,255,0.05) 0%, transparent 70%);
+        }
+
+        .story-text {
+            font-size: 17px;
+            line-height: 1.6;
+            font-weight: 300;
+            letter-spacing: 0.5px;
+            max-width: 320px;
+            opacity: 0;
+            margin-bottom: 25px;
+            transition: opacity 1.5s ease;
+        }
+
+        .meaning-text {
+            font-size: 14px;
+            font-style: italic;
+            color: rgba(255,255,255,0.6);
+            opacity: 0;
+            max-width: 280px;
+            line-height: 1.5;
+            transition: opacity 2s ease;
+        }
+
+        .instruction {
+            position: absolute; bottom: 50px; width: 100%; left: 0;
+            font-size: 12px; letter-spacing: 2px; text-transform: uppercase;
+            opacity: 0.4; text-align: center; z-index: 10;
+        }
+
+        #flash {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: white; opacity: 0; z-index: 100; pointer-events: none;
+            transition: opacity 1s ease;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="flash"></div>
+    <canvas id="star-canvas"></canvas>
+
+    <div class="instruction" id="hint">Drag to connect the path</div>
+
+    <div id="story-overlay">
+        <p class="story-text" id="text-1">In a universe so vast, our paths finally aligned.</p>
+        <p class="story-text" id="text-2" style="font-weight: 500;">Navigation set.<br>Co-Pilot engaged.</p>
+        <p class="meaning-text" id="explanation">
+            Being my co-pilot means you’re by my side through every turn, every high, and every low. It means we navigate this journey together.
+        </p>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('star-canvas');
+        const ctx = canvas.getContext('2d');
+        const flash = document.getElementById('flash');
+        const storyOverlay = document.getElementById('story-overlay');
+        const hint = document.getElementById('hint');
+
+        let width, height;
+        let isDragging = false;
+        let starA = { x: 0, y: 0, radius: 8, label: "Adrian" };
+        let starB = { x: 0, y: 0, radius: 8, label: "Yxzanie" };
+        let fused = false;
+
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+            starA.x = width * 0.2; starA.y = height * 0.3;
+            starB.x = width * 0.8; starB.y = height * 0.7;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        const bgStars = Array.from({ length: 120 }, () => ({
+            x: Math.random() * width, y: Math.random() * height,
+            size: Math.random() * 1.5, opacity: Math.random()
+        }));
+
+        function draw() {
+            ctx.clearRect(0, 0, width, height);
+            bgStars.forEach(s => {
+                ctx.fillStyle = `rgba(255, 255, 255, ${s.opacity})`;
+                ctx.beginPath(); ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2); ctx.fill();
+            });
+
+            if (!fused) {
+                [starA, starB].forEach(s => {
+                    const grad = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, 30);
+                    grad.addColorStop(0, 'rgba(255,255,255,0.25)');
+                    grad.addColorStop(1, 'transparent');
+                    ctx.fillStyle = grad;
+                    ctx.beginPath(); ctx.arc(s.x, s.y, 30, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = "#fff";
+                    ctx.beginPath(); ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2); ctx.fill();
+                    ctx.font = "12px Figtree"; ctx.textAlign = "center";
+                    ctx.fillText(s.label, s.x, s.y + 35);
+                });
+            } else {
+                const pulse = Math.sin(Date.now() / 300) * 15 + 55;
+                const grad = ctx.createRadialGradient(starB.x, starB.y, 0, starB.x, starB.y, pulse);
+                grad.addColorStop(0, 'rgba(255,255,255,0.6)');
+                grad.addColorStop(1, 'transparent');
+                ctx.fillStyle = grad;
+                ctx.beginPath(); ctx.arc(starB.x, starB.y, pulse, 0, Math.PI * 2); ctx.fill();
+            }
+            requestAnimationFrame(draw);
+        }
+        draw();
+
+        function handleMove(e) {
+            if (!isDragging || fused) return;
+            const x = e.touches ? e.touches[0].clientX : e.clientX;
+            const y = e.touches ? e.touches[0].clientY : e.clientY;
+            starA.x = x; starA.y = y;
+            if (Math.hypot(starA.x - starB.x, starA.y - starB.y) < 35) {
+                startStory();
+            }
+        }
+
+        function startStory() {
+            fused = true;
+            hint.style.display = 'none';
+            storyOverlay.style.display = 'flex';
+            
+            setTimeout(() => { document.getElementById('text-1').style.opacity = 1; }, 1000);
+            setTimeout(() => { document.getElementById('text-2').style.opacity = 1; }, 3500);
+            setTimeout(() => { document.getElementById('explanation').style.opacity = 1; }, 6000);
+            
+            // 15-second total wait before warp
+            setTimeout(() => {
+                flash.style.opacity = "1";
+                setTimeout(() => {
+                    window.location.href = "https://yazu5.github.io/spoti/";
+                }, 1000);
+            }, 15000);
+        }
+
+        const startDrag = (e) => {
+            const x = e.touches ? e.touches[0].clientX : e.clientX;
+            const y = e.touches ? e.touches[0].clientY : e.clientY;
+            if (Math.hypot(x - starA.x, y - starA.y) < 60) isDragging = true;
+        };
+
+        window.addEventListener('mousedown', startDrag);
+        window.addEventListener('touchstart', startDrag);
+        window.addEventListener('mousemove', handleMove);
+        window.addEventListener('touchmove', handleMove);
+        window.addEventListener('mouseup', () => isDragging = false);
+        window.addEventListener('touchend', () => isDragging = false);
+    </script>
+</body>
+</html>
